@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Theo dõi học bổng, cuộc thi và hoạt động CNTT, khoa học cho sinh viên từ Applynk.">
+  <title>Radar cơ hội sinh viên</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing:border-box }
+    :root { color-scheme:light; --ink:#1e2235; --muted:#555a70; --line:#dcddec; --accent:#4d35a2; --paper:#f8f8fc }
+    body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.65 "Be Vietnam Pro",system-ui,sans-serif }
+    .wrap { width:min(1140px,calc(100% - 40px)); margin:auto }
+    header { background:#221c40; color:white; padding:23px 0 54px; border-bottom:5px solid #b4a1ff }
+    nav { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap }
+    nav strong { font-size:17px }
+    nav a { color:#eee7ff; text-underline-offset:4px }
+    h1 { font-size:clamp(2.35rem,6vw,4.7rem); letter-spacing:-.065em; line-height:1.1; margin:57px 0 16px; max-width:760px }
+    header p { color:#e0d9f7; margin:0 0 21px }
+    .tags { display:flex; gap:8px; flex-wrap:wrap }
+    .tags span { border:1px solid #70658d; border-radius:100px; padding:4px 13px; color:#f0eaff; font-size:.8rem }
+    main { padding:34px 0 64px }
+    .bar { display:flex; align-items:end; justify-content:space-between; gap:16px; flex-wrap:wrap }
+    h2 { margin:0; font-size:1.55rem; letter-spacing:-.035em }
+    #updated,#count { margin:0; color:var(--muted); font-size:.86rem }
+    .controls { display:flex; gap:12px; flex-wrap:wrap; margin:20px 0 16px }
+    input,select { min-width:0; font:inherit; color:inherit; padding:11px 13px; border:1px solid var(--line); border-radius:9px; background:white }
+    input { flex:1 1 245px }
+    select { flex:0 1 235px }
+    :focus-visible { outline:3px solid #825dff; outline-offset:3px }
+    #grid { margin-top:15px; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:14px }
+    article { display:flex; flex-direction:column; align-items:start; padding:19px; border-radius:14px; border:1px solid var(--line); background:white; min-width:0 }
+    .category { color:var(--accent); background:#eee8fe; border-radius:6px; padding:2px 8px; font-weight:600; font-size:.76rem }
+    .fresh { margin-left:8px; color:#1b6647; font-size:.76rem; font-weight:700 }
+    article h3 { font-size:1.06rem; line-height:1.45; margin:12px 0 5px; letter-spacing:-.025em }
+    article p { margin:0 0 10px; color:var(--muted); font-size:.88rem; overflow-wrap:anywhere }
+    article .summary { margin-bottom:16px }
+    .details { padding-top:12px; margin-top:auto; border-top:1px solid var(--line); width:100% }
+    article a { color:var(--accent); font-weight:700; font-size:.86rem; text-underline-offset:4px }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <nav><strong>Radar sinh viên</strong><a id="source" target="_blank" rel="noopener">Bộ lọc trên Applynk ↗</a></nav>
+      <h1>Radar cơ hội sinh viên</h1>
+      <p>Học bổng, cuộc thi, workshop và hoạt động dành cho sinh viên.</p>
+      <div class="tags"><span>Hà Nội hoặc Online</span><span>CNTT hoặc Khoa học</span><span>Mới nhất theo Applynk</span></div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="bar"><h2>Danh sách cơ hội</h2><p id="updated"></p></div>
+    <div class="controls">
+      <input type="search" id="query" aria-label="Tìm cơ hội" placeholder="Tìm theo tên hoặc đơn vị tổ chức…">
+      <select id="category" aria-label="Loại cơ hội"><option value="">Tất cả loại cơ hội</option></select>
+    </div>
+    <p id="count" role="status"></p>
+    <section id="grid" aria-label="Kết quả"></section>
+  </main>
+  <script src="snapshot.js"></script>
+  <script>
+    const labels = {
+      scholarship:'Học bổng', competition:'Cuộc thi', workshop:'Workshop', club:'Câu lạc bộ',
+      program:'Chương trình', talent_program:'Chương trình tài năng', extracurricular:'Hoạt động ngoại khóa'
+    };
+    const state = window.applynkSnapshot;
+    const query = document.querySelector('#query');
+    const category = document.querySelector('#category');
+    const grid = document.querySelector('#grid');
+    const count = document.querySelector('#count');
+    const normalize = value => value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/g,'d');
+    const formatDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value || '')
+      ? value.split('-').reverse().join('/') : value || 'Chưa công bố';
+    function append(parent, tag, content, className) {
+      const node = document.createElement(tag);
+      node.textContent = content;
+      if (className) node.className = className;
+      parent.append(node);
+      return node;
+    }
+    function render() {
+      const needle = normalize(query.value.trim());
+      const visible = state.items.filter(item =>
+        (!category.value || category.value === item.category) &&
+        normalize([item.title, item.organization, item.summary].join(' ')).includes(needle)
+      );
+      count.textContent = visible.length ? `${visible.length} / ${state.items.length} cơ hội` : 'Không tìm thấy cơ hội phù hợp.';
+      grid.replaceChildren();
+      for (const item of visible) {
+        const card = append(grid, 'article', '');
+        const badges = append(card, 'div', '');
+        append(badges, 'span', labels[item.category], 'category');
+        if (state.lastNew.includes(item.id)) append(badges, 'span', 'Mới', 'fresh');
+        append(card, 'h3', item.title);
+        if (item.organization) append(card, 'p', item.organization);
+        if (item.summary) append(card, 'p', item.summary, 'summary');
+        const details = append(card, 'div', '', 'details');
+        append(details, 'p', `${item.location} · Hạn ${formatDay(item.deadline)}`);
+        const link = append(details, 'a', 'Xem trên Applynk ↗');
+        link.href = item.url;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.setAttribute('aria-label', `Xem trên Applynk · ${item.title}`);
+      }
+    }
+    if (state) {
+      document.querySelector('#source').href = state.source;
+      document.querySelector('#updated').textContent = 'Đồng bộ ' + new Intl.DateTimeFormat('vi-VN', {
+        dateStyle:'short', timeStyle:'short', timeZone:'Asia/Ho_Chi_Minh'
+      }).format(new Date(state.updated));
+      for (const [key, label] of Object.entries(labels)) category.add(new Option(label, key));
+      query.addEventListener('input', render);
+      category.addEventListener('change', render);
+      render();
+    } else {
+      count.textContent = 'Chưa có dữ liệu đồng bộ.';
+    }
+  </script>
+</body>
+</html>
